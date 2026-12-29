@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-29T00:00:00Z",
+  "extensions": [
+    {
+      "id": "lyricsdb",
+      "name": "lyricsdb",
+      "display_name": "LyricsDB",
+      "version": "1.0.0",
+      "description": "Word-synced lyrics from LyricsDB (lyricsdb.kollod.dev), free public API, no key. Translation and romanization when available.",
+      "download_url": "https://raw.githubusercontent.com/xxeva-exe/lyricsdb/main/extensions/lyricsdb.sflx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "category": "integration",
+      "tags": [
+        "lyrics",
+        "ttml",
+        "word-synced",
+        "romanization"
+      ],
+      "downloads": 0,
+      "updated_at": "2026-12-29T00:00:00Z",
+      "min_app_version": "4.3.0"
+    }
+  ]
+}
