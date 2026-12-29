@@ -1,4 +1,4 @@
-// LyricsDB Extension for Mornye
+// LyricsDB Extension for Mornye v1.0.1
 // Lyrics provider using the free public LyricsDB API (no key).
 // GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
 
