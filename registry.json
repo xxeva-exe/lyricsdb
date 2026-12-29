@@ -9,7 +9,7 @@
       "version": "1.0.3",
       "description": "Word-synced lyrics from LyricsDB (lyricsdb.kollod.dev), free public API, no key. Translation and romanization when available.",
       "download_url": "https://raw.githubusercontent.com/xxeva-exe/lyricsdb/main/extensions/lyricsdb.sflx",
-      "sha256": "11eb27a88d57c6b9b09b9b211d4f099dc7f28782e00b962166053d0e0d6afffd",
+      "sha256": "8f9d3b6db4e0b0329a8b88f49d59a0d7c872868d33f55df42c935fa4b8d81033",
       "category": "integration",
       "tags": [
         "lyrics",
