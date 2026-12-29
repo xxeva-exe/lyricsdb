@@ -1,7 +1,7 @@
 {
   "name": "lyricsdb",
   "displayName": "LyricsDB",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Word-synced lyrics from LyricsDB (lyricsdb.kollod.dev), free public API, no key. Translation and romanization when available.",
   "homepage": "https://github.com/xxeva-exe/lyricsdb",
   "type": [
