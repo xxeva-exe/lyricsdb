@@ -1,4 +1,4 @@
-// LyricsDB Extension for Mornye v1.0.2
+// LyricsDB Extension for Mornye v1.0.3
 // Lyrics provider using the free public LyricsDB API (no key).
 // GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
 
@@ -56,7 +56,7 @@ function attr(tag, name) {
 
 // Parse LyricsDB TTML into ExtLyricsResult (same shape Apple Music ext returns).
 function ttmlToLyricsResult(ttml) {
-  var lines = [], plainParts = [], romanLines = [], translationLines = [];
+  var lines = [], plainParts = [];
   var pRe = /<p\s([^>]*)>([\s\S]*?)<\/p>/g;
   var pm;
   while ((pm = pRe.exec(ttml)) !== null) {
@@ -84,21 +84,14 @@ function ttmlToLyricsResult(ttml) {
       words = plain;
     }
     if (!plain.trim()) continue;
-    lines.push({ startTimeMs: startMs, words: words, endTimeMs: endMs >= 0 ? endMs : startMs });
+    var line = { startTimeMs: startMs, words: words, endTimeMs: endMs >= 0 ? endMs : startMs };
+    if (state.includeRoman && roman.trim()) line.romanization = roman.trim();
+    if (state.includeTranslation && translation.trim()) line.translation = translation.trim();
+    lines.push(line);
     plainParts.push(plain.trim());
-    if (roman.trim()) romanLines.push({ startTimeMs: startMs, words: roman.trim(), endTimeMs: endMs >= 0 ? endMs : startMs });
-    if (translation.trim()) translationLines.push({ startTimeMs: startMs, words: translation.trim(), endTimeMs: endMs >= 0 ? endMs : startMs });
   }
   if (lines.length === 0) return null;
   var hasRealTiming = lines.length === 1 || lines.some(function (l) { return l.startTimeMs !== lines[0].startTimeMs; });
-  if (state.includeTranslation && translationLines.length > 0) {
-    lines.push({ startTimeMs: 999999999, words: "", endTimeMs: 999999999 });
-    lines = lines.concat(translationLines);
-  }
-  if (state.includeRoman && romanLines.length > 0) {
-    lines.push({ startTimeMs: 999999999, words: "", endTimeMs: 999999999 });
-    lines = lines.concat(romanLines);
-  }
   return {
     lines: lines,
     syncType: hasRealTiming ? "LINE_SYNCED" : "UNSYNCED",
