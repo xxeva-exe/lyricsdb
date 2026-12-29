@@ -1,0 +1,136 @@
+// LyricsDB Extension for Mornye
+// Lyrics provider using the free public LyricsDB API (no key).
+// GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
+
+var state = {
+  baseUrl: "https://lyricsdb.kollod.dev",
+  includeRoman: true,
+  includeTranslation: false
+};
+
+function initialize(config) {
+  var s = (config && config.settings) ? config.settings : (config || {});
+  if (s.baseUrl) state.baseUrl = String(s.baseUrl).replace(/\/+$/, "");
+  if (typeof s.includeRoman === "boolean") state.includeRoman = s.includeRoman;
+  if (typeof s.includeTranslation === "boolean") state.includeTranslation = s.includeTranslation;
+  log.info("LyricsDB extension initialized, base=" + state.baseUrl);
+}
+
+function cleanup() {}
+
+function parseTimeMs(t) {
+  if (!t) return -1;
+  t = String(t).trim();
+  var m = t.match(/^(?:(\d+):)?(\d+)(?:\.(\d+))?s?$/);
+  if (!m) {
+    var f = parseFloat(t);
+    return isNaN(f) ? -1 : Math.round(f * 1000);
+  }
+  var mins = m[1] ? parseInt(m[1], 10) : 0;
+  var secs = parseInt(m[2], 10);
+  var frac = m[3] ? parseFloat("0." + m[3]) : 0;
+  return Math.round((mins * 60 + secs + frac) * 1000);
+}
+
+function msToInlineLRC(ms) {
+  var totalSec = Math.floor(ms / 1000);
+  var mm = Math.floor(totalSec / 60);
+  var ss = totalSec % 60;
+  var cs = Math.floor((ms % 1000) / 10);
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  return "[" + pad(mm) + ":" + pad(ss) + "." + pad(cs) + "]";
+}
+
+function decodeEntities(s) {
+  return String(s || "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
+    .replace(/&amp;/g, "&");
+}
+
+function attr(tag, name) {
+  var m = tag.match(new RegExp(name.replace(":", "\\:") + '="([^"]*)"'));
+  return m ? m[1] : "";
+}
+
+// Parse LyricsDB TTML into ExtLyricsResult (same shape Apple Music ext returns).
+function ttmlToLyricsResult(ttml) {
+  var lines = [], plainParts = [], romanLines = [], translationLines = [];
+  var pRe = /<p\s([^>]*)>([\s\S]*?)<\/p>/g;
+  var pm;
+  while ((pm = pRe.exec(ttml)) !== null) {
+    var startMs = parseTimeMs(attr(pm[1], "begin"));
+    var endMs = parseTimeMs(attr(pm[1], "end"));
+    if (startMs < 0) continue;
+    var inner = pm[2];
+    var words = "", plain = "", roman = "", translation = "";
+    var spanRe = /<span\s([^>]*)>([\s\S]*?)<\/span>/g;
+    var sm, sawSpan = false;
+    while ((sm = spanRe.exec(inner)) !== null) {
+      sawSpan = true;
+      var role = attr(sm[1], "ttm:role");
+      var text = decodeEntities(sm[2].replace(/<[^>]+>/g, ""));
+      if (role === "x-roman") { roman += text; continue; }
+      if (role === "x-translation") { translation += text; continue; }
+      if (role && role.indexOf("x-bg") === 0) continue;
+      var sBegin = parseTimeMs(attr(sm[1], "begin"));
+      if (sBegin >= 0) words += msToInlineLRC(sBegin);
+      words += text;
+      plain += text;
+    }
+    if (!sawSpan) {
+      plain = decodeEntities(inner.replace(/<[^>]+>/g, "")).trim();
+      words = plain;
+    }
+    if (!plain.trim()) continue;
+    lines.push({ startTimeMs: startMs, words: words, endTimeMs: endMs >= 0 ? endMs : startMs });
+    plainParts.push(plain.trim());
+    if (roman.trim()) romanLines.push({ startTimeMs: startMs, words: roman.trim(), endTimeMs: endMs >= 0 ? endMs : startMs });
+    if (translation.trim()) translationLines.push({ startTimeMs: startMs, words: translation.trim(), endTimeMs: endMs >= 0 ? endMs : startMs });
+  }
+  if (lines.length === 0) return null;
+  var hasRealTiming = lines.length === 1 || lines.some(function (l) { return l.startTimeMs !== lines[0].startTimeMs; });
+  if (state.includeTranslation && translationLines.length > 0) {
+    lines.push({ startTimeMs: 999999999, words: "", endTimeMs: 999999999 });
+    lines = lines.concat(translationLines);
+  }
+  if (state.includeRoman && romanLines.length > 0) {
+    lines.push({ startTimeMs: 999999999, words: "", endTimeMs: 999999999 });
+    lines = lines.concat(romanLines);
+  }
+  return {
+    lines: lines,
+    syncType: hasRealTiming ? "LINE_SYNCED" : "UNSYNCED",
+    instrumental: false,
+    plainLyrics: plainParts.join("\n"),
+    provider: "LyricsDB"
+  };
+}
+
+function fetchLyrics(trackName, artistName, albumName, durationSec) {
+  if (!trackName || !artistName) return null;
+  var url = state.baseUrl + "/api/lyrics/fuzzy?title=" + encodeURIComponent(trackName) +
+    "&artist=" + encodeURIComponent(artistName) + "&format=ttml";
+  var response;
+  try {
+    response = http.get(url, { "Accept": "application/xml" });
+  } catch (e) {
+    log.warn("[LyricsDB] request failed: " + String(e));
+    return null;
+  }
+  if (!response || response.error || response.statusCode !== 200 || !response.body) {
+    log.debug("[LyricsDB] no lyrics, HTTP " + (response ? response.statusCode : "none"));
+    return null;
+  }
+  if (String(response.body).indexOf("<tt") === -1) return null;
+  return ttmlToLyricsResult(String(response.body));
+}
+
+registerExtension({
+  initialize: initialize,
+  cleanup: cleanup,
+  fetchLyrics: fetchLyrics
+});
+
+log.info("LyricsDB Extension loaded!");
