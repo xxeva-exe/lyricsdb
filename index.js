@@ -1,4 +1,4 @@
-// LyricsDB Extension for Mornye v1.0.3
+// LyricsDB Extension for Mornye v1.0.4
 // Lyrics provider using the free public LyricsDB API (no key).
 // GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
 
@@ -54,6 +54,36 @@ function attr(tag, name) {
   return m ? m[1] : "";
 }
 
+
+function extractBackground(inner) {
+  var bg = "";
+  var start = inner.indexOf('ttm:role="x-bg"');
+  while (start !== -1) {
+    var tagStart = inner.lastIndexOf("<span", start);
+    var depth = 0, pos = tagStart, end = -1;
+    while (pos < inner.length) {
+      var open = inner.indexOf("<span", pos);
+      var close = inner.indexOf("</span>", pos);
+      if (close === -1) break;
+      if (open !== -1 && open < close) { depth++; pos = open + 5; }
+      else { depth--; pos = close + 7; if (depth === 0) { end = pos; break; } }
+    }
+    if (end === -1) break;
+    var block = inner.substring(tagStart, end);
+    block = block.substring(block.indexOf(">") + 1);
+    var spanRe = /<span\s([^>]*)>([\s\S]*?)<\/span>/g, sm;
+    while ((sm = spanRe.exec(block)) !== null) {
+      if (attr(sm[1], "ttm:role")) continue;
+      var b = parseTimeMs(attr(sm[1], "begin"));
+      if (b >= 0) bg += msToInlineLRC(b);
+      bg += decodeEntities(sm[2].replace(/<[^>]+>/g, ""));
+    }
+    inner = inner.substring(0, tagStart) + inner.substring(end);
+    start = inner.indexOf('ttm:role="x-bg"');
+  }
+  return { inner: inner, bg: bg.trim() };
+}
+
 // Parse LyricsDB TTML into ExtLyricsResult (same shape Apple Music ext returns).
 function ttmlToLyricsResult(ttml) {
   var lines = [], plainParts = [];
@@ -63,7 +93,8 @@ function ttmlToLyricsResult(ttml) {
     var startMs = parseTimeMs(attr(pm[1], "begin"));
     var endMs = parseTimeMs(attr(pm[1], "end"));
     if (startMs < 0) continue;
-    var inner = pm[2];
+    var extracted = extractBackground(pm[2]);
+    var inner = extracted.inner;
     var words = "", plain = "", roman = "", translation = "";
     var spanRe = /<span\s([^>]*)>([\s\S]*?)<\/span>/g;
     var sm, sawSpan = false;
@@ -84,6 +115,7 @@ function ttmlToLyricsResult(ttml) {
       words = plain;
     }
     if (!plain.trim()) continue;
+    if (extracted.bg) words += "\n[bg:" + extracted.bg + "]";
     var line = { startTimeMs: startMs, words: words, endTimeMs: endMs >= 0 ? endMs : startMs };
     if (state.includeRoman && roman.trim()) line.romanization = roman.trim();
     if (state.includeTranslation && translation.trim()) line.translation = translation.trim();
