@@ -11,8 +11,8 @@ var state = {
 function initialize(config) {
   var s = (config && config.settings) ? config.settings : (config || {});
   if (s.baseUrl) state.baseUrl = String(s.baseUrl).replace(/\/+$/, "");
-  if (typeof s.includeRoman === "boolean") state.includeRoman = s.includeRoman;
-  if (typeof s.includeTranslation === "boolean") state.includeTranslation = s.includeTranslation;
+  state.includeRoman = !(s.includeRoman === false || s.includeRoman === "false");
+  state.includeTranslation = (s.includeTranslation === true || s.includeTranslation === "true");
   log.info("LyricsDB extension initialized, base=" + state.baseUrl);
 }
 
@@ -38,7 +38,7 @@ function msToInlineLRC(ms) {
   var ss = totalSec % 60;
   var cs = Math.floor((ms % 1000) / 10);
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  return "[" + pad(mm) + ":" + pad(ss) + "." + pad(cs) + "]";
+  return "<" + pad(mm) + ":" + pad(ss) + "." + pad(cs) + ">";
 }
 
 function decodeEntities(s) {
@@ -101,7 +101,7 @@ function ttmlToLyricsResult(ttml) {
   }
   return {
     lines: lines,
-    syncType: hasRealTiming ? "LINE_SYNCED" : "UNSYNCED",
+    syncType: hasRealTiming ? "WORD_SYNCED" : "UNSYNCED",
     instrumental: false,
     plainLyrics: plainParts.join("\n"),
     provider: "LyricsDB"
