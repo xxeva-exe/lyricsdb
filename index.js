@@ -1,4 +1,4 @@
-// LyricsDB Extension for Mornye v1.0.4
+// LyricsDB Extension for Mornye v1.0.5
 // Lyrics provider using the free public LyricsDB API (no key).
 // GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
 
@@ -36,9 +36,9 @@ function msToInlineLRC(ms) {
   var totalSec = Math.floor(ms / 1000);
   var mm = Math.floor(totalSec / 60);
   var ss = totalSec % 60;
-  var cs = Math.floor((ms % 1000) / 10);
+  var mmm = ms % 1000;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  return "<" + pad(mm) + ":" + pad(ss) + "." + pad(cs) + ">";
+  return "<" + pad(mm) + ":" + pad(ss) + "." + (mmm < 100 ? "0" : "") + (mmm < 10 ? "0" : "") + mmm + ">";
 }
 
 function decodeEntities(s) {
@@ -56,7 +56,7 @@ function attr(tag, name) {
 
 
 function extractBackground(inner) {
-  var bg = "";
+  var bgTokens = [];
   var start = inner.indexOf('ttm:role="x-bg"');
   while (start !== -1) {
     var tagStart = inner.lastIndexOf("<span", start);
@@ -74,14 +74,24 @@ function extractBackground(inner) {
     var spanRe = /<span\s([^>]*)>([\s\S]*?)<\/span>/g, sm;
     while ((sm = spanRe.exec(block)) !== null) {
       if (attr(sm[1], "ttm:role")) continue;
-      var b = parseTimeMs(attr(sm[1], "begin"));
-      if (b >= 0) bg += msToInlineLRC(b);
-      bg += decodeEntities(sm[2].replace(/<[^>]+>/g, ""));
+      bgTokens.push({ begin: parseTimeMs(attr(sm[1], "begin")), end: parseTimeMs(attr(sm[1], "end")), text: decodeEntities(sm[2].replace(/<[^>]+>/g, "")) });
     }
     inner = inner.substring(0, tagStart) + inner.substring(end);
     start = inner.indexOf('ttm:role="x-bg"');
   }
-  return { inner: inner, bg: bg.trim() };
+  return { inner: inner, bgTokens: bgTokens };
+}
+
+function renderTokens(tokens, lineEndMs) {
+  var out = "";
+  for (var i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    if (t.begin >= 0) out += msToInlineLRC(t.begin);
+    out += t.text;
+    var end = t.end >= 0 ? t.end : (i + 1 < tokens.length ? tokens[i + 1].begin : lineEndMs);
+    if (end >= 0) out += msToInlineLRC(end);
+  }
+  return out;
 }
 
 // Parse LyricsDB TTML into ExtLyricsResult (same shape Apple Music ext returns).
@@ -95,7 +105,7 @@ function ttmlToLyricsResult(ttml) {
     if (startMs < 0) continue;
     var extracted = extractBackground(pm[2]);
     var inner = extracted.inner;
-    var words = "", plain = "", roman = "", translation = "";
+    var words = "", plain = "", roman = "", translation = "", mainTokens = [];
     var spanRe = /<span\s([^>]*)>([\s\S]*?)<\/span>/g;
     var sm, sawSpan = false;
     while ((sm = spanRe.exec(inner)) !== null) {
@@ -105,17 +115,26 @@ function ttmlToLyricsResult(ttml) {
       if (role === "x-roman") { roman += text; continue; }
       if (role === "x-translation") { translation += text; continue; }
       if (role && role.indexOf("x-bg") === 0) continue;
-      var sBegin = parseTimeMs(attr(sm[1], "begin"));
-      if (sBegin >= 0) words += msToInlineLRC(sBegin);
-      words += text;
+      mainTokens.push({ begin: parseTimeMs(attr(sm[1], "begin")), end: parseTimeMs(attr(sm[1], "end")), text: text });
       plain += text;
     }
     if (!sawSpan) {
       plain = decodeEntities(inner.replace(/<[^>]+>/g, "")).trim();
       words = plain;
+    } else {
+      words = "v1:" + renderTokens(mainTokens, endMs);
     }
     if (!plain.trim()) continue;
-    if (extracted.bg) words += "\n[bg:" + extracted.bg + "]";
+    if (extracted.bgTokens.length > 0) {
+      var bgToks = extracted.bgTokens;
+      bgToks[0].text = bgToks[0].text.replace(/^\s*\(/, "");
+      bgToks[bgToks.length - 1].text = bgToks[bgToks.length - 1].text.replace(/\)\s*$/, "");
+      var bgRendered = renderTokens(bgToks, endMs);
+      var firstTag = bgToks[0].begin >= 0 ? msToInlineLRC(bgToks[0].begin) : "";
+      var lastEnd = bgToks[bgToks.length - 1].end >= 0 ? bgToks[bgToks.length - 1].end : endMs;
+      var lastTag = lastEnd >= 0 ? msToInlineLRC(lastEnd) : "";
+      words += "\n[bg:" + firstTag + bgRendered + lastTag + "]";
+    }
     var line = { startTimeMs: startMs, words: words, endTimeMs: endMs >= 0 ? endMs : startMs };
     if (state.includeRoman && roman.trim()) line.romanization = roman.trim();
     if (state.includeTranslation && translation.trim()) line.translation = translation.trim();
