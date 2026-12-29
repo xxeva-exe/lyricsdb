@@ -1,0 +1,42 @@
+{
+  "name": "lyricsdb",
+  "displayName": "LyricsDB",
+  "version": "1.0.0",
+  "description": "Word-synced lyrics from LyricsDB (lyricsdb.kollod.dev), free public API, no key. Translation and romanization when available.",
+  "homepage": "https://github.com/xxeva-exe/lyricsdb",
+  "type": [
+    "lyrics_provider"
+  ],
+  "minAppVersion": "4.3.0",
+  "permissions": {
+    "network": [
+      "lyricsdb.kollod.dev"
+    ],
+    "storage": false,
+    "file": false
+  },
+  "settings": [
+    {
+      "key": "baseUrl",
+      "label": "API Base URL",
+      "type": "string",
+      "default": "https://lyricsdb.kollod.dev",
+      "description": "LyricsDB instance to query. Leave default for the free public API, or point at your self-hosted instance."
+    },
+    {
+      "key": "includeRoman",
+      "label": "Include Romanization",
+      "type": "boolean",
+      "default": true,
+      "description": "Append romanization lines after the lyrics when LyricsDB provides them."
+    },
+    {
+      "key": "includeTranslation",
+      "label": "Include Translation",
+      "type": "boolean",
+      "default": false,
+      "description": "Append translation lines after the lyrics when LyricsDB provides them. Language follows the source (often zh-Hans)."
+    }
+  ],
+  "author": "xxeva-exe"
+}
