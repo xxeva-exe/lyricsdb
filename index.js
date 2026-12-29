@@ -1,4 +1,4 @@
-// LyricsDB Extension for Mornye v1.0.1
+// LyricsDB Extension for Mornye v1.0.2
 // Lyrics provider using the free public LyricsDB API (no key).
 // GET {baseUrl}/api/lyrics/fuzzy?title=..&artist=..&format=ttml
 
@@ -101,7 +101,7 @@ function ttmlToLyricsResult(ttml) {
   }
   return {
     lines: lines,
-    syncType: hasRealTiming ? "WORD_SYNCED" : "UNSYNCED",
+    syncType: hasRealTiming ? "LINE_SYNCED" : "UNSYNCED",
     instrumental: false,
     plainLyrics: plainParts.join("\n"),
     provider: "LyricsDB"
